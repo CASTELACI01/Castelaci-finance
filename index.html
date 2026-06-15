@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Castelaci Finance | Controle Pessoal</title>
+    <meta name="description" content="Gestão financeira com poupança, gráficos e visual futurista.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+    <style>
+        :root {
+            --bg-start: #050A12;
+            --bg-end: #0a1620;
+            --card-bg: rgba(8, 18, 28, 0.7);
+            --glass-border: rgba(42, 255, 218, 0.15);
+            --neon: #2affda;
+            --income: #4ade80;
+            --expense: #f87171;
+            --savings: #c084fc;
+            --text: #eef5ff;
+            --muted: #8ba3b9;
+            --radius: 28px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #bg-canvas {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0; pointer-events: none; opacity: 0.4;
+        }
+
+        .app-wrapper {
+            position: relative; z-index: 2; padding: 1.5rem 1rem;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        /* Header */
+        .app-header {
+            text-align: center; margin-bottom: 2.5rem;
+        }
+        .logo {
+            font-family: 'Space Grotesk', monospace; font-weight: 800;
+            font-size: clamp(2rem, 6vw, 2.8rem); letter-spacing: 6px;
+            background: linear-gradient(135deg, #fff 30%, var(--neon) 80%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            text-shadow: 0 0 20px rgba(42,255,218,0.3); margin-bottom: 0.2rem;
+        }
+        .subtitle {
+            color: var(--muted); font-size: 0.9rem; letter-spacing: 2px;
+            border-top: 1px solid var(--neon); display: inline-block; padding-top: 0.4rem;
+        }
+        .app-header h1 { font-size: 1.8rem; font-weight: 600; margin: 0.8rem 0 0.2rem; color: var(--text); }
+        .app-header p { color: var(--muted); font-size: 0.95rem; }
+
+        /* Cards */
+        .balance-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.2rem; margin-bottom: 2rem;
+        }
+        .balance-card {
+            background: var(--card-bg); backdrop-filter: blur(10px);
+            border-radius: var(--radius); padding: 1.6rem 1.2rem;
+            border: 1px solid var(--glass-border);
+            transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .balance-card:hover {
+            transform: translateY(-5px); border-color: var(--neon);
+            box-shadow: 0 10px 30px -10px rgba(42,255,218,0.2);
+            background: rgba(10, 30, 45, 0.8);
+        }
+        .balance-card h3 { font-size: 0.8rem; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 0.5rem; }
+        .balance-card .value { font-size: 2rem; font-weight: 800; }
+        .income-text { color: var(--income); }
+        .expense-text { color: var(--expense); }
+        .total-text { color: var(--neon); }
+        .savings-text { color: var(--savings); }
+        .small-info { font-size: 0.7rem; color: var(--muted); margin-top: 0.3rem; }
+
+        .savings-card {
+            background: var(--card-bg); backdrop-filter: blur(10px);
+            border-radius: var(--radius); padding: 1.6rem 1.2rem;
+            border: 1px solid rgba(192,132,252,0.3); transition: 0.3s;
+            display: flex; flex-direction: column; gap: 0.8rem;
+        }
+        .savings-card:hover { border-color: var(--savings); box-shadow: 0 0 20px rgba(192,132,252,0.2); }
+        .savings-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+        /* Forms e botões */
+        .form-section {
+            background: var(--card-bg); backdrop-filter: blur(8px);
+            border-radius: var(--radius); padding: 1.8rem; margin-bottom: 2rem;
+            border: 1px solid var(--glass-border);
+        }
+        .form-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1rem; align-items: start;
+        }
+        .input-group { display: flex; flex-direction: column; gap: 0.35rem; }
+        .input-group label { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+        .input-group input, .input-group select {
+            padding: 0.7rem 1rem; border-radius: 20px; border: 1px solid #334155;
+            font-family: 'Inter', sans-serif; font-size: 0.9rem; background: #0f172a;
+            color: white; transition: 0.2s;
+        }
+        .input-group input:focus, .input-group select:focus {
+            outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px rgba(42,255,218,0.2);
+        }
+        .error-msg { font-size: 0.7rem; color: var(--expense); min-height: 1rem; }
+
+        .btn {
+            padding: 0.7rem 1.4rem; border-radius: 20px; border: none;
+            font-weight: 600; font-size: 0.9rem; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .btn-primary {
+            background: linear-gradient(95deg, #0b5e4c, #00c2a0); color: white;
+            box-shadow: 0 4px 15px rgba(0,200,170,0.2);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px #00d5b0; }
+        .btn-outline { background: transparent; border: 1px solid var(--neon); color: var(--neon); }
+        .btn-outline:hover { background: rgba(42,255,218,0.1); }
+        .btn-danger { background: #b91c1c; color: white; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-savings { background: linear-gradient(95deg, #7c3aed, #a855f7); color: white; }
+        .btn-savings:hover { transform: translateY(-2px); background: linear-gradient(95deg, #6d28d9, #9333ea); }
+        .btn-sm { padding: 0.4rem 0.9rem; font-size: 0.8rem; }
+        .btn:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+
+        .form-actions {
+            display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.5rem;
+            justify-content: space-between; align-items: center;
+        }
+        .export-import { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        #fileImport { display: none; }
+
+        /* Dashboard */
+        .dashboard { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem; }
+        .chart-card {
+            flex: 1 1 350px; background: var(--card-bg); backdrop-filter: blur(8px);
+            border-radius: var(--radius); padding: 1.5rem; border: 1px solid var(--glass-border);
+        }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+        .chart-container { position: relative; max-height: 280px; width: 100%; }
+        .empty-chart-message { text-align: center; color: var(--muted); padding: 2rem; font-size: 0.9rem; }
+
+        /* Tabela */
+        .transactions-section {
+            background: var(--card-bg); backdrop-filter: blur(8px);
+            border-radius: var(--radius); padding: 1.5rem; border: 1px solid var(--glass-border);
+            overflow-x: auto;
+        }
+        .transactions-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { text-align: left; padding: 0.8rem 0.5rem; border-bottom: 1px solid rgba(42,255,218,0.1); font-size: 0.9rem; }
+        th { color: var(--muted); font-weight: 500; cursor: pointer; user-select: none; }
+        th:hover { color: white; }
+        .income-row .amount { color: var(--income); font-weight: 600; }
+        .expense-row .amount { color: var(--expense); font-weight: 600; }
+        .action-btn {
+            background: none; border: none; font-size: 1.1rem; cursor: pointer;
+            padding: 0.2rem 0.4rem; border-radius: 8px; transition: 0.2s; color: var(--muted);
+        }
+        .edit-btn:hover { color: var(--neon); background: rgba(42,255,218,0.1); }
+        .delete-btn:hover { color: var(--expense); background: rgba(248,113,113,0.1); }
+        .no-data { text-align: center; color: var(--muted); padding: 2rem; }
+
+        /* Modais */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(3px);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: #1e293b; border-radius: var(--radius); padding: 1.8rem;
+            width: 90%; max-width: 480px; border: 1px solid var(--neon);
+            box-shadow: 0 0 30px rgba(42,255,218,0.3);
+        }
+        .modal h3 { margin-bottom: 1rem; color: var(--neon); }
+        .modal .input-group { margin-bottom: 1rem; }
+        .modal-actions { display: flex; gap: 0.8rem; justify-content: flex-end; margin-top: 1.2rem; }
+
+        footer { text-align: center; margin-top: 2rem; color: #64748b; font-size: 0.8rem; }
+
+        @media (max-width: 640px) {
+            .balance-card .value { font-size: 1.5rem; }
+            .form-grid { grid-template-columns: 1fr; }
+            .form-actions { flex-direction: column; align-items: stretch; }
+            .export-import { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+    <div class="app-wrapper">
+        <div class="container">
+            <header class="app-header">
+                <div class="logo">CASTELACI</div>
+                <div class="subtitle">FINANCE</div>
+                <h1>💰 Controle Financeiro Pessoal</h1>
+                <p>Receitas, despesas, poupança e gráficos — tudo salvo no seu navegador</p>
+            </header>
+
+            <main>
+                <section class="balance-grid" aria-label="Resumo financeiro">
+                    <div class="balance-card">
+                        <h3 id="saldoLabel">Saldo Total</h3>
+                        <div class="value total-text" id="totalBalance" aria-labelledby="saldoLabel">R$ 0,00</div>
+                    </div>
+                    <div class="balance-card">
+                        <h3 id="receitasLabel">Receitas</h3>
+                        <div class="value income-text" id="totalIncome" aria-labelledby="receitasLabel">R$ 0,00</div>
+                    </div>
+                    <div class="balance-card">
+                        <h3 id="despesasLabel">Despesas</h3>
+                        <div class="value expense-text" id="totalExpense" aria-labelledby="despesasLabel">R$ 0,00</div>
+                    </div>
+                </section>
+
+                <section class="balance-grid" aria-label="Reserva de emergência">
+                    <div class="balance-card savings-card">
+                        <h3 id="poupLabel">🔐 Reserva de Emergência</h3>
+                        <div class="value savings-text" id="savingsBalance" aria-labelledby="poupLabel">R$ 0,00</div>
+                        <div class="small-info" id="savingsYield">📈 Rendimento: +R$ 0,00/mês (0,5% a.m. + TR)</div>
+                        <div class="savings-actions">
+                            <button id="depositSavingsBtn" class="btn btn-savings btn-sm">📥 Depositar</button>
+                            <button id="withdrawSavingsBtn" class="btn btn-outline btn-sm">📤 Resgatar</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="form-section" aria-label="Adicionar transação">
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label for="descInput">Descrição</label>
+                            <input type="text" id="descInput" placeholder="Ex: Salário, Aluguel">
+                            <span class="error-msg" id="descError"></span>
+                        </div>
+                        <div class="input-group">
+                            <label for="amountInput">Valor (R$)</label>
+                            <input type="number" id="amountInput" step="0.01" placeholder="0,00">
+                            <span class="error-msg" id="amountError"></span>
+                        </div>
+                        <div class="input-group">
+                            <label for="typeSelect">Tipo</label>
+                            <select id="typeSelect">
+                                <option value="income">Receita</option>
+                                <option value="expense">Despesa</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="categorySelect">Categoria</label>
+                            <select id="categorySelect">
+                                <option value="Alimentação">🍔 Alimentação</option>
+                                <option value="Moradia">🏠 Moradia</option>
+                                <option value="Transporte">🚗 Transporte</option>
+                                <option value="Lazer">🎬 Lazer</option>
+                                <option value="Saúde">💊 Saúde</option>
+                                <option value="Educação">📚 Educação</option>
+                                <option value="Salário">💼 Salário</option>
+                                <option value="Outros">📌 Outros</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="dateInput">Data</label>
+                            <input type="date" id="dateInput">
+                        </div>
+                        <div class="input-group" style="align-self: end;">
+                            <button id="addBtn" class="btn btn-primary">➕ Adicionar</button>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <div class="export-import">
+                            <button id="exportCSVBtn" class="btn btn-outline btn-sm">📥 CSV</button>
+                            <button id="exportJSONBtn" class="btn btn-outline btn-sm">📥 JSON</button>
+                            <label for="fileImport" class="btn btn-outline btn-sm" style="cursor:pointer;">📤 Importar</label>
+                            <input type="file" id="fileImport" accept=".json">
+                        </div>
+                        <button id="resetAllBtn" class="btn btn-danger btn-sm">🗑️ Limpar tudo</button>
+                    </div>
+                </section>
+
+                <section class="dashboard">
+                    <div class="chart-card">
+                        <div class="filter-bar">
+                            <label for="monthFilter">📅 Mês:</label>
+                            <select id="monthFilter"><option value="all">Todos os meses</option></select>
+                            <span>📊 Despesas por categoria</span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="expenseChart"></canvas>
+                        </div>
+                        <div id="chartEmptyMessage" class="empty-chart-message" style="display:none;">Nenhuma despesa registrada.</div>
+                    </div>
+                </section>
+
+                <section class="transactions-section">
+                    <div class="transactions-header">
+                        <h3>📋 Histórico</h3>
+                        <span id="transactionCount"></span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th data-sort="date">Data ↕</th>
+                                <th data-sort="desc">Descrição</th>
+                                <th data-sort="category">Categoria</th>
+                                <th data-sort="amount">Valor</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionsBody">
+                            <tr><td colspan="5" class="no-data">Nenhuma transação ainda.</td></tr>
+                        </tbody>
+                    </table>
+                </section>
+            </main>
+            <footer>© 2026 CASTELACI FINANCE — Seus dados salvos com segurança local.</footer>
+        </div>
+    </div>
+
+    <!-- Modal de Edição -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal">
+            <h3>✏️ Editar transação</h3>
+            <input type="hidden" id="editId">
+            <div class="input-group"><label for="editDesc">Descrição</label><input type="text" id="editDesc"></div>
+            <div class="input-group"><label for="editAmount">Valor</label><input type="number" id="editAmount" step="0.01"></div>
+            <div class="input-group"><label for="editType">Tipo</label><select id="editType"><option value="income">Receita</option><option value="expense">Despesa</option></select></div>
+            <div class="input-group"><label for="editCategory">Categoria</label><select id="editCategory"><option value="Alimentação">🍔 Alimentação</option><option value="Moradia">🏠 Moradia</option><option value="Transporte">🚗 Transporte</option><option value="Lazer">🎬 Lazer</option><option value="Saúde">💊 Saúde</option><option value="Educação">📚 Educação</option><option value="Salário">💼 Salário</option><option value="Outros">📌 Outros</option></select></div>
+            <div class="input-group"><label for="editDate">Data</label><input type="date" id="editDate"></div>
+            <div class="modal-actions">
+                <button id="cancelEditBtn" class="btn btn-outline">Cancelar</button>
+                <button id="saveEditBtn" class="btn btn-primary">💾 Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Poupança -->
+    <div class="modal-overlay" id="savingsModal">
+        <div class="modal">
+            <h3 id="savingsModalTitle">🔐 Movimentar Reserva</h3>
+            <input type="hidden" id="savingsAction">
+            <div class="input-group"><label for="savingsAmountInput">Valor (R$)</label><input type="number" id="savingsAmountInput" step="0.01"></div>
+            <span class="error-msg" id="savingsAmountError"></span>
+            <p style="font-size:0.8rem;color:var(--muted);margin:0.8rem 0;">💰 Rendimento: 0,5% ao mês + TR (padrão poupança).</p>
+            <div class="modal-actions">
+                <button id="cancelSavingsBtn" class="btn btn-outline">Cancelar</button>
+                <button id="confirmSavingsBtn" class="btn btn-savings">✅ Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- CANVAS BACKGROUND ----------
+            const canvas = document.getElementById('bg-canvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [], animFrame, width, height, mouseX = null, mouseY = null;
+
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+            }
+            function init
